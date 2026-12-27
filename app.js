@@ -19,9 +19,10 @@
     const int = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
     return (n < 0 ? '-' : '') + int + ',' + parts[1] + NBSP + '€';
   }
-  function hm(t) { const m = t % 1440; return pad(Math.floor(m / 60)) + ':' + pad(m % 60); }
+  function hm(t) { const m = ((t % 1440) + 1440) % 1440; return pad(Math.floor(m / 60)) + ':' + pad(m % 60); }
   function dayOf(t) { return Math.floor(t / 1440); }
-  function fmtClock(t) { const d = D.days[dayOf(t)]; return d.label + ' ' + d.date + ' · ' + hm(t); }
+  function dayInfo(d) { return D.days[d] || D.extraDays[d]; }
+  function fmtClock(t) { const d = dayInfo(dayOf(t)); return d.label + ' ' + d.date + ' · ' + hm(t); }
   function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
   function P(id) { return D.participants.find((p) => p.id === id); }
   const MON = P('P-014-003');
@@ -88,6 +89,7 @@
     route: 'accueil', param: null,
     demo: null,
     bigText: false,
+    annex: 0,             // justificatif affiché dans la facture promoteur
     lang: 'fr',           // langue des applications téléphone : fr | nl
     claim: null,          // surcharge du statut de la demande de Monique
     luc: 'attente',       // attente | valide | refuse
@@ -104,11 +106,12 @@
     S.claim = null; S.luc = 'attente'; S.nadia = 'attente';
     S.fraisSel = null; S.refusing = false;
     S.addStep = 1; S.photo = false; S.signed = null;
-    S.driverDone = 0; S.calling = null; S.mob = null;
+    S.driverDone = 0; S.calling = null; S.mob = null; S.annex = 0;
   }
 
   function now() {
     if (S.demo !== null) return D.demo[S.demo].t;
+    if (S.route === 'promoteur/suivi') return T(3, 10, 5);
     return S.route === 'centre/frais' ? T(1, 16, 30) : T(1, 9, 0);
   }
 
@@ -266,7 +269,7 @@
       ['centre', 'centre/tableau', "Centre d'investigation", 'Planifier visites, trajets et frais au même endroit. Valider les demandes.', 'Ordinateur'],
       ['participant', 'participant/accueil', 'Participant', 'Voir son prochain trajet, appeler, envoyer un ticket et suivre ses remboursements.', 'Téléphone'],
       ['chauffeur', 'chauffeur/mission', 'Chauffeur', 'Recevoir une mission avec uniquement ce qui sert au trajet.', 'Téléphone'],
-      ['promoteur', 'promoteur/suivi', 'Promoteur', "Suivre les coûts de l'étude, sans accès à l'identité des participants.", 'Ordinateur']
+      ['promoteur', 'promoteur/suivi', 'Promoteur', "Voir la facture du projet, sans accès à l'identité des participants.", 'Ordinateur']
     ];
     return '<div class="home">' +
       '<div class="home-head"><span class="brand">' + esc(PRODUCT_NAME) + '</span>' + TAG + '</div>' +
@@ -308,7 +311,7 @@
     return '';
   }
   function rideDetail(p, t) {
-    if (p.id === 'P-014-001') return 'Forfait 40,00 €, stationnement compris';
+    if (p.id === 'P-014-001') return 'Forfait 100,00 €, stationnement compris';
     if (p.id === 'P-014-002') return 'Billet remboursé sur justificatif';
     if (p.id === 'P-014-003') return ['Prise en charge ' + D.ride.pickup + ' à Huy', 'Prise en charge ' + D.ride.pickup + ' à Huy', 'Arrivée prévue ' + D.ride.arrival, 'Retour à ' + D.ride.returnTime, 'Arrivée prévue ' + D.ride.returnArrival, ''][rideStage(t)];
     if (p.id === 'P-014-004') return 'Prise en charge ' + D.willyRide.pickup + ' · chauffeur néerlandophone';
@@ -342,7 +345,7 @@
     if (S.nadia === 'attente') {
       todos += '<div class="todo"><div class="todo-title"><span class="tico">' + icon('taxi') + '</span>Taxi à approuver</div>' +
         '<p><strong style="color:var(--text)">' + esc(nadia.first + ' ' + nadia.last) + '</strong> · ' + nadia.id + ' · ' + nadia.visit.num + ', ' + D.days[nadia.visit.day].label.toLowerCase() + ' ' + D.days[nadia.visit.day].date + ' à ' + nadia.visit.time + '</p>' +
-        '<p>' + esc(nadia.taxiRequest) + ' Habituellement : voiture personnelle, forfait 30,00 €.</p>' +
+        '<p>' + esc(nadia.taxiRequest) + ' Habituellement : voiture personnelle, forfait 100,00 €.</p>' +
         '<p>Hors accord prévu : le taxi ne sera réservé qu\'après votre approbation.</p>' +
         '<div class="actions"><button class="btn btn-primary btn-sm" data-action="nadia-ok">' + icon('check') + 'Approuver le taxi</button>' +
         '<button class="btn btn-sm" data-action="nadia-no">Refuser</button>' +
@@ -369,7 +372,7 @@
       '<td>' + rideChip(p, t, true) + '<div class="muted" style="font-size:13px;margin-top:4px">' + esc(rideDetail(p, t)) + '</div></td></tr>').join('');
 
     return centreShell('tableau',
-      '<div class="page-head"><div><h1>Bonjour ' + esc(D.nurse.name.split(' ')[0]) + '</h1><div class="sub">' + esc(D.days[today].label + ' ' + D.days[today].date) + ' · ' + esc(D.study) + '</div></div>' +
+      '<div class="page-head"><div><h1>Bonjour ' + esc(D.nurse.name.split(' ')[0]) + '</h1><div class="sub">' + esc(dayInfo(today).label + ' ' + dayInfo(today).date) + ' · ' + esc(D.study) + '</div></div>' +
       '<button class="btn" data-na="1">' + icon('calendar') + 'Planifier une visite</button></div>' +
       '<div class="kpis">' +
       kpi('calendar', "Visites aujourd'hui", visits.length, '') +
@@ -560,8 +563,8 @@
       '<div><div class="section-label">Signature</div><div class="check-row">' + icon('check') + '<span>Demande signée avec itsme le ' + esc(sel.data.received) + '</span></div></div>' +
       '</div></div></section></div>');
   }
-  function ticketHTML() {
-    const k = D.claim.ticket;
+  function ticketHTML(k) {
+    k = k || D.claim.ticket;
     return '<div class="ticket" aria-label="Billet de train photographié"><div class="t-title">' + esc(k.title) + '</div>' +
       '<div class="t-row"><span>Trajet</span></div><div class="t-row"><strong>' + esc(k.route) + '</strong></div>' +
       '<div class="t-row"><span>' + esc(k.type) + '</span></div>' +
@@ -583,13 +586,13 @@
   function nextRide() {
     const t = now(); const st = rideStage(t);
     const today = L('Aujourd\'hui, mardi 16 février', 'Vandaag, dinsdag 16 februari');
-    const dayTxt = dayOf(t) === 0 ? L('Demain, mardi 16 février', 'Morgen, dinsdag 16 februari') : today;
+    const dayTxt = dayOf(t) < 0 ? L('Mardi 16 février', 'Dinsdag 16 februari') : (dayOf(t) === 0 ? L('Demain, mardi 16 février', 'Morgen, dinsdag 16 februari') : today);
     const dr = D.ride.driver;
     if (st <= 1) return { title: L('Votre prochain trajet', 'Uw volgende rit'), day: dayTxt, big: D.ride.pickup, what: L('On vient vous chercher chez vous', 'We halen u thuis op'), who: L(dr + ' sera votre chauffeur.', dr + ' is uw chauffeur.') };
     if (st === 2) return { title: L('Vous êtes en route', 'U bent onderweg'), day: today, big: D.ride.arrival, what: L('Arrivée prévue à Liège', 'Verwachte aankomst in Luik'), who: L('Avec ', 'Met ') + dr + '.' };
     if (st === 3) return { title: L('Votre retour', 'Uw terugrit'), day: today, big: D.ride.returnTime, what: L('Départ du centre', 'Vertrek aan het centrum'), who: L(dr + ' vous ramène chez vous.', dr + ' brengt u naar huis.') };
     if (st === 4) return { title: L('Sur le chemin du retour', 'Op weg naar huis'), day: today, big: D.ride.returnArrival, what: L('Arrivée prévue chez vous', 'Verwachte aankomst thuis'), who: L('Avec ', 'Met ') + dr + '.' };
-    return { title: L('Votre prochain trajet', 'Uw volgende rit'), day: L('Mardi 16 mars', 'Dinsdag 16 maart'), big: D.ride.pickup, what: L('On vient vous chercher chez vous', 'We halen u thuis op'), who: L('Vous recevrez un rappel la veille.', 'U krijgt de dag ervoor een herinnering.') };
+    return { title: L('Votre prochain trajet', 'Uw volgende rit'), day: L('Mardi 16 mars', 'Dinsdag 16 maart'), big: D.ride.pickup, what: L('On vient vous chercher chez vous', 'We halen u thuis op'), who: L('Vous recevrez un rappel par SMS trois jours avant.', 'U krijgt drie dagen vooraf een herinnering per sms.') };
   }
   function renderPartHome() {
     const r = nextRide();
@@ -639,7 +642,7 @@
 
     const screen =
       '<div class="ph-title">' + L('Mon trajet', 'Mijn rit') + '</div>' +
-      '<div class="ph-card accent"><div class="ph-strong">' + (dayOf(t) === 0 ? L('Demain, mardi 16/02', 'Morgen, dinsdag 16/02') : L('Aujourd\'hui, mardi 16/02', 'Vandaag, dinsdag 16/02')) + '</div>' +
+      '<div class="ph-card accent"><div class="ph-strong">' + (dayOf(t) < 0 ? L('Mardi 16/02', 'Dinsdag 16/02') : (dayOf(t) === 0 ? L('Demain, mardi 16/02', 'Morgen, dinsdag 16/02') : L('Aujourd\'hui, mardi 16/02', 'Vandaag, dinsdag 16/02'))) + '</div>' +
       '<div class="ph-label">' + L('Prise en charge', 'Ophalen') + '</div><div class="ph-big">' + r.pickup + '</div>' +
       '<div class="ph-row">' + icon('pin') + '<span>' + esc(MON.address) + '</span></div></div>' +
       '<div class="ph-card"><div class="driver-row"><span class="avatar">' + r.driver[0] + '</span><div><div class="ph-strong">' + esc(r.driver) + '</div><div class="muted">' + L('Votre chauffeur', 'Uw chauffeur') + '</div></div></div>' +
@@ -720,8 +723,9 @@
   /* Messagerie du téléphone (SMS reçus) */
   function renderMessages() {
     const t = now();
-    const msgs = [{ t: T(0, 18, 0), text: T2(D.reminders.veille) }, { t: T(1, 9, 0), text: T2(D.reminders.quinze) }].filter((m) => m.t <= t);
-    const dayLbl = (d) => (S.lang === 'nl' ? D.days[d].nl : D.days[d].short) + ' ' + D.days[d].dm;
+    const rm = D.reminder;
+    const msgs = [{ t: T(rm.day, +rm.time.slice(0, 2), +rm.time.slice(3)), text: T2(rm) }].filter((m) => m.t <= t);
+    const dayLbl = (d) => (S.lang === 'nl' ? dayInfo(d).nl : dayInfo(d).short) + ' ' + dayInfo(d).dm;
     const when = (mt) => (dayOf(mt) === dayOf(t) ? L('Aujourd\'hui', 'Vandaag') : dayLbl(dayOf(mt))) + ' · ' + hm(mt);
     const screen = '<div class="sms-head"><span class="sms-back">' + icon('left') + '</span><span class="sms-avatar">2D</span>' +
       '<div class="sms-name">' + esc(PRODUCT_NAME) + '</div><div class="sms-sub">SMS</div></div>' +
@@ -810,33 +814,89 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* 10. Promoteur                                                        */
+  /* 10. Promoteur : facture du projet                                    */
   /* ------------------------------------------------------------------ */
+  function billingTotals() {
+    const b = D.billing;
+    const rows = b.lines.map((l) => {
+      const amount = l.unit ? l.unit * l.visits : l.amount;
+      const margin = Math.round(amount * b.margin * 100) / 100;
+      return Object.assign({}, l, { amount: amount, margin: margin, total: amount + margin });
+    });
+    const sum = (k) => Math.round(rows.reduce((a, r) => a + r[k], 0) * 100) / 100;
+    const e = b.estimate;
+    const estBase = e.participants * e.visitsEach * e.avgCost;
+    const estMargin = Math.round(estBase * b.margin * 100) / 100;
+    const advance = estBase + estMargin + b.adminFee;
+    const project = Math.round((sum('total') + b.adminFee) * 100) / 100;
+    return {
+      rows: rows, visits: rows.reduce((a, r) => a + r.visits, 0),
+      amount: sum('amount'), margin: sum('margin'), total: sum('total'),
+      project: project, estBase: estBase, estMargin: estMargin, advance: advance,
+      rest: Math.round((advance - project) * 100) / 100
+    };
+  }
+  function receiptHTML(a) {
+    if (a.kind === 'ticket') return ticketHTML(a);
+    return '<div class="ticket" aria-label="' + esc(a.title) + '"><div class="t-title">' + esc(a.title) + '</div>' +
+      '<div class="t-row"><span>N°</span><span>' + esc(a.ref) + '</span></div>' +
+      '<div class="t-row"><span>Réf. client</span><span>' + esc(a.id) + '</span></div>' +
+      '<div class="t-row"><strong>' + esc(a.what) + '</strong></div>' +
+      '<div class="t-row"><span>Date</span><span>' + esc(a.date) + '</span></div>' +
+      '<div class="t-row t-price"><span>Montant</span><span>' + eur(a.price) + '</span></div></div>';
+  }
   function renderSponsor() {
-    const sp = D.sponsor;
-    const tv = sp.rows.reduce((a, r) => a + r.visits, 0);
-    const tt = sp.rows.reduce((a, r) => a + r.transport, 0);
-    const tr = sp.rows.reduce((a, r) => a + r.reimb, 0);
-    const pct = Math.round(sp.fund.balance / sp.fund.initial * 100);
-    const rows = sp.rows.map((r) => '<tr><td><strong>' + r.id + '</strong></td><td class="num">' + r.visits + '</td><td class="num">' + eur(r.transport) + '</td><td class="num">' + eur(r.reimb) + '</td><td class="num">' + eur(r.transport + r.reimb) + '</td></tr>').join('');
-    const inv = ['Émise', sp.invoice.status, 'Approuvée', 'Payée'];
+    const b = D.billing; const x = billingTotals();
+    const pctM = Math.round(b.margin * 100);
+    const used = Math.round(x.project / x.advance * 100);
+    const rows = x.rows.map((r) => '<tr><td><strong>' + r.id + '</strong></td><td>' + esc(r.mode) + '</td><td class="muted">' + esc(r.basis) + '</td>' +
+      '<td class="num">' + (r.visits || '–') + '</td><td class="num">' + eur(r.amount) + '</td><td class="num">' + eur(r.margin) + '</td><td class="num"><strong>' + eur(r.total) + '</strong></td></tr>').join('');
+    const foot = (label, val, cls) => '<tr class="' + (cls || '') + '"><td colspan="6">' + label + '</td><td class="num">' + val + '</td></tr>';
+    const invoice = '<section class="card" style="margin-bottom:24px"><div class="card-head"><h2>' + icon('users') + 'Détail par participant</h2>' +
+      '<span class="muted" style="font-size:14px">Facture finale à la clôture de l\'étude</span></div>' +
+      '<table class="tbl invoice"><thead><tr><th>N° participant</th><th>Poste</th><th>Base de calcul</th><th class="num">Visites</th><th class="num">Montant</th><th class="num">Marge ' + pctM + ' %</th><th class="num">Total</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody><tfoot>' +
+      '<tr><td colspan="3">Sous-total des frais</td><td class="num">' + x.visits + '</td><td class="num">' + eur(x.amount) + '</td><td class="num">' + eur(x.margin) + '</td><td class="num">' + eur(x.total) + '</td></tr>' +
+      foot('Frais administratifs et logistiques (forfait projet)', eur(b.adminFee), 'sub') +
+      foot('Total du projet au ' + b.asOf, eur(x.project), 'grand') +
+      foot('Avance versée le ' + b.estimate.paidOn, '−' + eur(x.advance), 'sub') +
+      foot('Reste sur l\'avance', eur(x.rest), 'grand') +
+      '</tfoot></table></section>';
+
+    const e = b.estimate;
+    const estimate = '<section class="card"><div class="card-head"><h2>' + icon('bank') + 'Avance : estimation de départ</h2>' + chip('ok', 'Payée') + '</div><div class="card-pad">' +
+      '<table class="tbl est"><tbody>' +
+      '<tr><td>' + e.participants + ' participants × ' + e.visitsEach + ' visites prévues × ' + eur(e.avgCost) + ' en moyenne</td><td class="num">' + eur(x.estBase) + '</td></tr>' +
+      '<tr><td>Marge ' + pctM + ' %</td><td class="num">' + eur(x.estMargin) + '</td></tr>' +
+      '<tr><td>Frais administratifs et logistiques</td><td class="num">' + eur(b.adminFee) + '</td></tr>' +
+      '</tbody><tfoot><tr><td>Avance demandée au démarrage</td><td class="num">' + eur(x.advance) + '</td></tr></tfoot></table>' +
+      '<p class="muted" style="font-size:14px;margin:14px 0 0">Payée le ' + e.paidOn + '. Elle est déduite de la facture finale : la différence est facturée ou remboursée à la clôture.</p></div></section>';
+
+    const tiers = b.carTiers.map((t) => '<div class="check-row">' + icon('car') + '<span>Voiture personnelle, ' + t.from + ' à ' + t.to + ' km aller-retour : <strong>' + eur(t.amount) + '</strong> par visite</span></div>').join('');
+    const scale = '<section class="card"><div class="card-head"><h2>' + icon('file') + 'Barème appliqué</h2></div><div class="card-pad">' + tiers +
+      '<div class="check-row">' + icon('train') + '<span>Train, véhicule adapté, taxi, repas, accompagnant : coût réel</span></div>' +
+      '<div class="check-row">' + icon('chart') + '<span>Marge de ' + pctM + ' % ajoutée à chaque poste</span></div>' +
+      '<div class="check-row">' + icon('bank') + '<span>Frais administratifs et logistiques : ' + eur(b.adminFee) + ' pour le projet</span></div></div></section>';
+
+    const sel = Math.min(S.annex, b.annexes.length - 1);
+    let last = '';
+    const list = b.annexes.map((a, i) => {
+      const head = a.id !== last ? '<div class="section-label" style="margin-top:' + (last ? '14px' : '0') + '">' + a.id + '</div>' : '';
+      last = a.id;
+      return head + '<button class="annex-row' + (i === sel ? ' active' : '') + '" data-action="annex" data-i="' + i + '">' + icon(a.kind === 'ticket' ? 'train' : 'file') +
+        '<span class="a-txt"><strong>' + esc(a.title) + '</strong><span>' + esc(a.date) + '</span></span><span class="num">' + eur(a.price) + '</span></button>';
+    }).join('');
+    const annexes = '<section class="card" style="margin-top:24px"><div class="card-head"><h2>' + icon('receipt') + 'Annexes : justificatifs</h2>' +
+      '<span class="muted" style="font-size:14px">Les forfaits voiture et repas n\'ont pas de justificatif</span></div>' +
+      '<div class="annex-grid"><div class="annex-list">' + list + '</div><div class="annex-view">' + receiptHTML(b.annexes[sel]) +
+      '<div class="doc-caption">Annexe ' + (sel + 1) + ' sur ' + b.annexes.length + ' · ' + b.annexes[sel].id + '</div></div></div></section>';
+
     return topbar('promoteur') + '<main class="main" style="max-width:1320px;margin:0 auto">' +
-      '<div class="page-head"><div><h1>Suivi de l\'étude</h1><div class="sub">' + esc(D.study) + ' · ' + esc(D.sponsorLabel) + '</div></div>' +
-      '<div style="display:flex;gap:8px;align-items:center"><button class="btn" data-na="1">' + icon('calendar') + esc(sp.month) + '</button><button class="btn" data-na="1">' + icon('file') + 'Exporter</button></div></div>' +
-      '<div class="kpis">' + kpi('calendar', 'Visites en janvier', tv, '5 participants') + kpi('car', 'Transport organisé', eur(tt), 'Payé directement au transporteur') +
-      kpi('euro', 'Remboursements', eur(tr), 'Versés aux participants') + kpi('chart', 'Total janvier', eur(tt + tr), 'Hors frais du prestataire') + '</div>' +
-      '<div class="grid-2 grid-sponsor"><section class="card"><div class="card-head"><h2>' + icon('users') + 'Par participant · ' + esc(sp.month.toLowerCase()) + '</h2><span class="muted" style="font-size:14px">Hors frais du prestataire</span></div>' +
-      '<table class="tbl"><thead><tr><th>N° participant</th><th class="num">Visites</th><th class="num">Transport</th><th class="num">Remboursements</th><th class="num">Total</th></tr></thead><tbody>' + rows + '</tbody>' +
-      '<tfoot><tr><td>Total</td><td class="num">' + tv + '</td><td class="num">' + eur(tt) + '</td><td class="num">' + eur(tr) + '</td><td class="num">' + eur(tt + tr) + '</td></tr></tfoot></table></section>' +
-      '<div class="stack"><section class="card"><div class="card-head"><h2>' + icon('bank') + 'Fonds de roulement</h2>' + chip('ok', 'Au-dessus du seuil') + '</div><div class="card-pad">' +
-      '<div class="muted" style="font-size:14px">Solde au ' + sp.fund.date + '</div><div class="big-figure">' + eur(sp.fund.balance) + ' <span class="muted" style="font-size:18px;font-weight:600">· ' + pct + ' %</span></div>' +
-      '<div class="meter" role="img" aria-label="Solde à ' + pct + ' %, seuil d\'alerte à ' + sp.fund.threshold + ' %"><span class="fill" style="width:' + pct + '%"></span><span class="threshold" style="left:' + sp.fund.threshold + '%"><span>Seuil d\'alerte ' + sp.fund.threshold + ' %</span></span></div>' +
-      '<div class="meter-scale"><span>0 €</span><span>Montant initial : ' + eur(sp.fund.initial) + '</span></div>' +
-      '<p class="muted" style="font-size:14px;margin-top:12px">Sous ' + sp.fund.threshold + ' % (' + eur(sp.fund.initial * sp.fund.threshold / 100) + '), une demande de réapprovisionnement vous est envoyée.</p></div></section>' +
-      '<section class="card"><div class="card-head"><h2>' + icon('file') + esc(sp.invoice.label) + '</h2></div><div class="card-pad">' + '<div style="margin-bottom:10px;white-space:nowrap">Statut : ' + chip('wait', sp.invoice.status) + '</div>' +
-      '<div class="muted" style="font-size:14px">Montant des frais (hors frais du prestataire) : <strong style="color:var(--text)">' + eur(tt + tr) + '</strong></div>' +
-      '<ol class="steps-h">' + inv.map((s, i) => '<li class="' + (i === 0 ? 'done' : (i === 1 ? 'cur' : '')) + '"><span class="dotx">' + (i === 0 ? icon('check') : (i === 1 ? icon('clock') : '')) + '</span>' + esc(s) + '</li>').join('') + '</ol></div></section>' +
-      '</div></div></main>';
+      '<div class="page-head"><div><h1>Facture du projet</h1><div class="sub">' + esc(D.study) + ' · ' + esc(D.sponsorLabel) + ' · situation au ' + b.asOf + '</div></div>' +
+      '<div style="display:flex;gap:8px;align-items:center"><button class="btn" data-na="1">' + icon('file') + 'Exporter la facture</button></div></div>' +
+      '<div class="kpis">' + kpi('bank', 'Avance versée', eur(x.advance), 'Le ' + e.paidOn + ', au démarrage') + kpi('file', 'Total du projet à ce jour', eur(x.project), 'Frais, marge et frais administratifs') +
+      kpi('chart', 'Reste sur l\'avance', eur(x.rest), used + ' % de l\'avance utilisée') + kpi('calendar', 'Visites réalisées', x.visits, e.participants + ' participants') + '</div>' +
+      invoice + '<div class="grid-2e">' + estimate + scale + '</div>' + annexes + '</main>';
   }
 
   /* ------------------------------------------------------------------ */
@@ -909,6 +969,7 @@
         S.refusing = false; toast('Demande refusée. La personne est prévenue.'); break;
       case 'bigtext': S.bigText = !S.bigText; break;
       case 'lang': S.lang = el.dataset.lang; break;
+      case 'annex': S.annex = +el.dataset.i; break;
       case 'call':
         S.calling = el.dataset.who === 'passenger' ? { name: MON.first + ' ' + MON.last, num: MON.phone } : { name: PRODUCT_NAME, num: D.service.phone };
         break;
@@ -957,7 +1018,8 @@
     window.addEventListener('error', (ev) => errors.push(String(ev.message)));
     const issues = [];
     let screens = 0;
-    const names = ['Luc', 'Renard', 'Sofia', 'Haddad', 'Monique', 'Lambert', 'Willy', 'Peeters', 'Nadia', 'Costa', 'Claire', 'Alban', 'Huy', 'Verviers', 'Namur', 'Tongeren', 'Aywaille', 'Rue ', 'IBAN', 'BE••', 'Billet', 'ticket'];
+    const names = ['Luc', 'Renard', 'Sofia', 'Haddad', 'Monique', 'Lambert', 'Willy', 'Peeters', 'Nadia', 'Costa', 'Claire', 'Alban', 'Rue ', 'IBAN', 'BE••'];
+    const towns = ['Huy', 'Verviers', 'Namur', 'Tongeren', 'Aywaille', 'Waremme'];
     // Mots interdits, en français et en néerlandais
     const driverBan = [/[ée]tude|studie/i, /P-014/, /€/, /frais|kosten/i, /rembours|terugbet/i, /clini|klini/i, /recherche|onderzoek/i, /visite|bezoek/i, /traitement|behandel/i, /diagnos/i, /m[ée]dic|medisch/i, /Claire/, /\bV4\b/];
     const globalBan = [/naissance|geboorte/i, /registre national|rijksregister/i, /r[ée]compense|beloning/i, /\bgain\b/i, /bonus/i, /\bprime\b|premie/i, /ambulance/i, /sir[èe]ne/i, /undefined/, /NaN/, /\[object/];
@@ -966,7 +1028,7 @@
     const notFr = /\b(uw|rit|het|een|terugbetaling\w*|bellen)\b/i;
     const notNl = /\b(votre|vous|trajet|frais|appeler|le|la)\b/i;
 
-    [D.reminders.veille, D.reminders.quinze, D.claim.transferRef].forEach((o) => ['fr', 'nl'].forEach((l) => reminderBan.forEach((re) => { if (re.test(o[l])) issues.push(['Rappels/virement', 'mot interdit ' + re + ' dans « ' + o[l] + ' »']); })));
+    [D.reminder, D.claim.transferRef].forEach((o) => ['fr', 'nl'].forEach((l) => reminderBan.forEach((re) => { if (re.test(o[l])) issues.push(['Rappels/virement', 'mot interdit ' + re + ' dans « ' + o[l] + ' »']); })));
 
     function inspect(label) {
       screens++;
@@ -975,7 +1037,12 @@
       if (!$app.querySelector('.maquette-tag')) issues.push([label, 'étiquette « Maquette » absente']);
       if ($app.querySelector('.phone .maquette-tag')) issues.push([label, 'étiquette « Maquette » dans le téléphone']);
       globalBan.forEach((re) => { if (re.test(txt)) issues.push([label, 'texte interdit ' + re]); });
-      if (space === 'promoteur') names.forEach((w) => { if (txt.includes(w)) issues.push([label, 'le promoteur voit « ' + w + ' »']); });
+      if (space === 'promoteur') {
+        names.forEach((w) => { if (txt.includes(w)) issues.push([label, 'le promoteur voit « ' + w + ' »']); });
+        // Les gares sur les billets en annexe sont admises, pas les communes ailleurs
+        const c = $app.cloneNode(true); c.querySelectorAll('.ticket').forEach((n) => n.remove());
+        towns.forEach((w) => { if (c.textContent.includes(w)) issues.push([label, 'le promoteur voit la commune « ' + w + ' »']); });
+      }
       const ph = $app.querySelector('.phone');
       if (ph) {
         const clone = ph.cloneNode(true); clone.querySelectorAll('.ticket').forEach((x) => x.remove());
@@ -1048,14 +1115,18 @@
     });
 
     // Cohérence des montants
-    const sp = D.sponsor;
-    const tt = sp.rows.reduce((a, r) => a + r.transport, 0), tr = sp.rows.reduce((a, r) => a + r.reimb, 0);
+    const bx = billingTotals(), bl = D.billing;
+    const near = (v, w) => Math.abs(v - w) < 0.001;
+    const annexSum = (id, kind) => bl.annexes.filter((a) => a.id === id && a.kind === kind).reduce((s2, a) => s2 + a.price, 0);
     const checks = [
-      ['Transport janvier = 370,00 €', Math.abs(tt - 370) < 0.001],
-      ['Remboursements janvier = 194,80 €', Math.abs(tr - 194.8) < 0.001],
-      ['Total = 564,80 €', Math.abs(tt + tr - 564.8) < 0.001],
-      ['Fonds : 2 000,00 − 564,80 = 1 435,20 €', Math.abs(sp.fund.initial - tt - tr - sp.fund.balance) < 0.001],
-      ['Fonds à 72 %', Math.round(sp.fund.balance / sp.fund.initial * 100) === 72],
+      ['Frais : 300 + 39,20 + 320 + 42,40 + 315 + 100 = 1 116,60 €', near(bx.amount, 1116.6)],
+      ['Marge 15 % = 167,49 €', near(bx.margin, 167.49)],
+      ['Total du projet = 1 284,09 + 1 000,00 = 2 284,09 €', near(bx.project, 2284.09)],
+      ['Avance = 5 × 8 × 130 + 15 % + 1 000 = 6 980,00 €', near(bx.advance, 6980)],
+      ['Reste sur l\'avance = 4 695,91 €', near(bx.rest, 4695.91)],
+      ['Visites facturées = 11', bx.visits === 11],
+      ['Annexes = lignes (train P-014-002, transporteur P-014-003, taxi P-014-004)', near(annexSum('P-014-002', 'ticket'), 39.2) && near(annexSum('P-014-003', 'invoice'), 320) && near(annexSum('P-014-004', 'invoice'), 315)],
+      ['Forfait voiture de Luc = tranche 0–100 km = 100,00 €', D.lucClaim.total === bl.carTiers[0].amount],
       ['Demande de Monique = 12,40 + 15,00 = 27,40 €', Math.abs(D.claim.lines.reduce((a, l) => a + l.amount, 0) - D.claim.total) < 0.001 && D.claim.total === 27.40],
       ['Format monétaire 2 000,00 €', eur(2000) === '2\u00A0000,00\u00A0€']
     ];

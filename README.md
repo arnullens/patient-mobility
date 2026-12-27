@@ -7,8 +7,8 @@ Maquette cliquable d'un service qui organise le transport et le remboursement de
 ## Utilisation
 
 - Ouvrir `index.html` (fonctionne aussi hors ligne, sans serveur).
-- « Lancer la démonstration » sur l'accueil : 8 étapes, flèches ← → pour avancer, Échap pour fermer.
-- Lien direct vers une étape : `#/demo/1` … `#/demo/8`.
+- « Lancer la démonstration » sur l'accueil : 7 étapes, flèches ← → pour avancer, Échap pour fermer.
+- Lien direct vers une étape : `#/demo/1` … `#/demo/7`.
 - Les applications téléphone (participant, chauffeur) existent en français et en néerlandais (bouton FR / NL).
 - Vérification automatique de tous les écrans : `#/check`.
 

@@ -1,0 +1,23 @@
+# Système
+.DS_Store
+Thumbs.db
+desktop.ini
+*~
+
+# Éditeurs
+.vscode/
+.idea/
+*.swp
+
+# Secrets et fichiers locaux
+.env
+.env.*
+*.pem
+*.key
+tmp.txt
+*.log
+
+# Documents de travail (ne pas publier)
+*.docx
+*.xlsx
+*.pdf
