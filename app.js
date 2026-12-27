@@ -848,7 +848,6 @@
   function renderSponsor() {
     const b = D.billing; const x = billingTotals();
     const pctM = Math.round(b.margin * 100);
-    const used = Math.round(x.project / x.advance * 100);
     const rows = x.rows.map((r) => '<tr><td><strong>' + r.id + '</strong></td><td>' + esc(r.mode) + '</td><td class="muted">' + esc(r.basis) + '</td>' +
       '<td class="num">' + (r.visits || '–') + '</td><td class="num">' + eur(r.amount) + '</td><td class="num">' + eur(r.margin) + '</td><td class="num"><strong>' + eur(r.total) + '</strong></td></tr>').join('');
     const foot = (label, val, cls) => '<tr class="' + (cls || '') + '"><td colspan="6">' + label + '</td><td class="num">' + val + '</td></tr>';
@@ -894,8 +893,6 @@
     return topbar('promoteur') + '<main class="main" style="max-width:1320px;margin:0 auto">' +
       '<div class="page-head"><div><h1>Facture du projet</h1><div class="sub">' + esc(D.study) + ' · ' + esc(D.sponsorLabel) + ' · situation au ' + b.asOf + '</div></div>' +
       '<div style="display:flex;gap:8px;align-items:center"><button class="btn" data-na="1">' + icon('file') + 'Exporter la facture</button></div></div>' +
-      '<div class="kpis">' + kpi('bank', 'Avance versée', eur(x.advance), 'Le ' + e.paidOn + ', au démarrage') + kpi('file', 'Total du projet à ce jour', eur(x.project), 'Frais, marge et frais administratifs') +
-      kpi('chart', 'Reste sur l\'avance', eur(x.rest), used + ' % de l\'avance utilisée') + kpi('calendar', 'Visites réalisées', x.visits, e.participants + ' participants') + '</div>' +
       invoice + '<div class="grid-2e">' + estimate + scale + '</div>' + annexes + '</main>';
   }
 
